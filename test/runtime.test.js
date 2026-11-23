@@ -12,6 +12,7 @@ import * as Jsonl from '@deepseek-ai/dsh-session-persistence-jsonl';
 import Projections from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
 import { deleteArchivedSession } from '../deletion.js';
 
 const rejectsWith = code => error => error.code === `session-delete/${code}`;
@@ -36,10 +37,13 @@ async function createRuntime(t, compression = 'none') {
     }
   });
   new Sessions(ctx);
-  new Agents(ctx);
   new Projections(ctx);
+  // The registry registers its turn-boundary projection during init, and the
+  // loop reads it while creating an Agent, so await the service before use.
+  await mount(ctx, Agents, {});
   await mount(ctx, SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false });
   await mount(ctx, Tools, {});
+  await mount(ctx, NativeToolExecutor, {});
 
   let respond = async function* () {
     yield { type: 'block-start', blockType: 'text', index: 0 };

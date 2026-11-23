@@ -79,18 +79,37 @@ async function checkActivity(ctx, id) {
   }
 }
 
+function candidateFibers(ctx) {
+  // The lifecycle effect lives on the fiber of whichever Context created the
+  // Agent. Cordis 4.2 gives the root Context no fiber (reading `ctx.root`
+  // without an inject throws), so start from this plugin's fiber, walk its
+  // ancestors, and cover every loaded runtime fiber.
+  const seen = new Set();
+  const fibers = [];
+  const include = start => {
+    let fiber = start;
+    while (fiber !== undefined && !seen.has(fiber)) {
+      seen.add(fiber);
+      fibers.push(fiber);
+      fiber = fiber.parent?.fiber;
+    }
+  };
+  include(ctx.fiber);
+  const runtimes = typeof ctx.registry?.values === 'function' ? ctx.registry.values() : [];
+  for (const runtime of runtimes) {
+    if (typeof runtime?.fibers?.[Symbol.iterator] !== 'function') continue;
+    for (const fiber of runtime.fibers) include(fiber);
+  }
+  return fibers;
+}
+
 function idleAgentDisposer(ctx, id) {
   // Harness keeps created/resumed Agents until their owning plugin exits.
   // The labeled lifecycle effect drains the loop, disposes the scope, closes
   // the writer, and unregisters both objects. Disposing agent.ctx alone omits
   // the writer and registry cleanup. Use this exact native teardown.
   const label = `agentLoop.lifecycle(${id})`;
-  const fibers = [ctx.root?.fiber];
-  const runtimes = typeof ctx.registry?.values === 'function' ? ctx.registry.values() : [];
-  for (const runtime of runtimes) {
-    if (typeof runtime.fibers?.[Symbol.iterator] === 'function') fibers.push(...runtime.fibers);
-  }
-  for (const fiber of fibers) {
+  for (const fiber of candidateFibers(ctx)) {
     if (typeof fiber?._disposables?.[Symbol.iterator] !== 'function') continue;
     for (const dispose of fiber._disposables) {
       if (typeof dispose === 'function' && dispose[Symbol.for('cordis.effect')]?.label === label) return dispose;
