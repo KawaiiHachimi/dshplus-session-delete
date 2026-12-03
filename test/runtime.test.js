@@ -12,7 +12,7 @@ import * as Jsonl from '@deepseek-ai/dsh-session-persistence-jsonl';
 import Projections from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import { deleteArchivedSession } from '../deletion.js';
 
 const rejectsWith = code => error => error.code === `session-delete/${code}`;
@@ -43,7 +43,7 @@ async function createRuntime(t, compression = 'none') {
   await mount(ctx, Agents, {});
   await mount(ctx, SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false });
   await mount(ctx, Tools, {});
-  await mount(ctx, NativeToolExecutor, {});
+  await mount(ctx, NativeToolRegistry, {});
 
   let respond = async function* () {
     yield { type: 'block-start', blockType: 'text', index: 0 };
