@@ -7,7 +7,8 @@ import { Context, Service } from '@deepseek-ai/cordis';
 import Agents from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
 import { createUserMessage } from '@deepseek-ai/dsh-llm';
-import Sessions from '@deepseek-ai/dsh-session';
+import Sessions from '@deepseek-ai/dsh-session-store';
+import SessionDataPersisted from '@deepseek-ai/dsh-session-data-persisted';
 import * as Jsonl from '@deepseek-ai/dsh-session-persistence-jsonl';
 import Projections from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
@@ -59,6 +60,7 @@ async function createRuntime(t, compression = 'none') {
   }
   new OfflineLlm();
   await mount(ctx, Jsonl, { root: join(root, 'sessions'), compression });
+  new SessionDataPersisted(ctx);
   await mount(ctx, AgentLoop, {});
 
   const registry = {
